@@ -18,29 +18,7 @@ namespace thenwefuckin::misc::fly
         float s_savedWalkSpeed = 16.0f;
         float s_savedWalkSpeedCheck = 16.0f;
         bool s_speedPinned = false;
-        math::vec3 s_holdPos{};
-        bool s_haveHold = false;
         uint64_t s_tick = 0;
-
-        void set_collide(const node& character, bool collide)
-        {
-            if (!character || !Offsets::Primitive::PrimitiveFlags)
-                return;
-            for (auto& part : character.children())
-            {
-                uintptr_t prim = part.primitive();
-                if (!prim)
-                    continue;
-                uint8_t flags = g_proc->read<uint8_t>(prim + Offsets::Primitive::PrimitiveFlags);
-                bool has = (flags & Offsets::PrimitiveFlags::CanCollide) != 0;
-                if (has == collide)
-                    continue;
-                uint8_t next = collide
-                    ? static_cast<uint8_t>(flags | Offsets::PrimitiveFlags::CanCollide)
-                    : static_cast<uint8_t>(flags & ~Offsets::PrimitiveFlags::CanCollide);
-                g_proc->write<uint8_t>(prim + Offsets::Primitive::PrimitiveFlags, next);
-            }
-        }
 
         bool roblox_foreground()
         {
@@ -126,16 +104,11 @@ namespace thenwefuckin::misc::fly
             s_wasEnabled = false;
             s_speedPinned = false;
             s_speedHum = 0;
-            s_haveHold = false;
             s_lastRootPrim = 0;
             return;
         }
         if (!active)
         {
-
-            node character = g_ctx.get_character(g_ctx.local_player);
-            if (character)
-                set_collide(character, true);
             restore_speed();
             node root = g_ctx.local_root;
             if (root)
@@ -143,7 +116,6 @@ namespace thenwefuckin::misc::fly
             if (s_wasEnabled)
                 LOG("fly", "disabled");
             s_wasEnabled = false;
-            s_haveHold = false;
             return;
         }
         if (!g_ctx.ready || !g_ctx.local_root || !g_ctx.camera)
@@ -179,11 +151,7 @@ namespace thenwefuckin::misc::fly
         if (!prim)
             return;
 
-        if (prim != s_lastRootPrim)
-        {
-            s_lastRootPrim = prim;
-            s_haveHold = false;
-        }
+        s_lastRootPrim = prim;
 
         math::frame cf = g_proc->read<math::frame>(g_ctx.camera.addr + Offsets::Camera::Rotation);
         math::vec3 forward{ -cf.rot[2], -cf.rot[5], -cf.rot[8] };
@@ -209,31 +177,16 @@ namespace thenwefuckin::misc::fly
         }
 
         const float speed = std::clamp(settings::fly_speed, 5.0f, 500.0f);
-        math::vec3 curPos = g_proc->read<math::vec3>(prim + Offsets::Primitive::Position);
 
         math::vec3 move = forward * fwdIn + right * sideIn + worldUp * upIn;
         if (move.length() > 0.000001f)
         {
-
-            s_haveHold = false;
             move = move.normalized();
-            math::vec3 newPos = curPos + move * (speed * dt);
-            g_proc->write<math::vec3>(prim + Offsets::Primitive::Position, newPos);
-            math::vec3 vel = move * speed;
-            g_proc->write<math::vec3>(prim + Offsets::Primitive::AssemblyLinearVelocity, vel);
+            g_proc->write<math::vec3>(prim + Offsets::Primitive::AssemblyLinearVelocity, move * speed);
             g_proc->write<math::vec3>(prim + Offsets::Primitive::AssemblyAngularVelocity, math::vec3{});
         }
         else
         {
-
-            if (!s_haveHold)
-            {
-                if (curPos.x == 0.0f && curPos.y == 0.0f && curPos.z == 0.0f)
-                    return;
-                s_holdPos = curPos;
-                s_haveHold = true;
-            }
-            g_proc->write<math::vec3>(prim + Offsets::Primitive::Position, s_holdPos);
             stop_motion(prim);
         }
         if (!s_wasEnabled)

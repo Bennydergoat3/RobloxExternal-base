@@ -65,6 +65,9 @@
     <ClInclude Include="src\menu\core\gui\mascot.h">
       <Filter>Header Files\src</Filter>
     </ClInclude>
+    <ClInclude Include="src\menu\core\gui\resources\santa.h">
+      <Filter>Header Files\src</Filter>
+    </ClInclude>
     <ClInclude Include="src\features\system\notifications\notifications.h">
       <Filter>Header Files\features</Filter>
     </ClInclude>
@@ -210,6 +213,12 @@
       <Filter>Header Files\features</Filter>
     </ClInclude>
     <ClInclude Include="src\features\misc\hitsound\hitsound.h">
+      <Filter>Header Files\features</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\hitreg\hitreg.h">
+      <Filter>Header Files\features</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\visual\hittracer\hittracer.h">
       <Filter>Header Files\features</Filter>
     </ClInclude>
     <ClInclude Include="src\features\misc\jumppower\jumppower.h">
@@ -551,6 +560,12 @@
       <Filter>Source Files\features</Filter>
     </ClCompile>
     <ClCompile Include="src\features\misc\hitsound\hitsound.cpp">
+      <Filter>Source Files\features</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\misc\hitreg\hitreg.cpp">
+      <Filter>Source Files\features</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\visual\hittracer\hittracer.cpp">
       <Filter>Source Files\features</Filter>
     </ClCompile>
     <ClCompile Include="src\features\misc\jumppower\jumppower.cpp">

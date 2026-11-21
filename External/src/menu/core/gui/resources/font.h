@@ -6633,4 +6633,31 @@ static inline void LoadFonts()
     g_fontSmall = io.Fonts->AddFontFromMemoryTTF((void*)kInconsolataTtf, (int)kInconsolataTtfSize, 13.0f, &cfg);
     io.Fonts->AddFontFromMemoryCompressedTTF(
         fa6_solid_compressed_data, (int)fa6_solid_compressed_size, 13.0f, &iconCfg, iconRanges);
+    ImFontConfig espCfg;
+    espCfg.OversampleH = 1;
+    espCfg.OversampleV = 1;
+    espCfg.PixelSnapH = true;
+    g_espFonts[1] = io.Fonts->AddFontFromMemoryTTF((void*)kMinecraftTtf, (int)kMinecraftTtfSize, 16.0f, &espCfg);
+    {
+        const char* files[6] = {
+            "C:\\Windows\\Fonts\\segoeui.ttf",
+            "C:\\Windows\\Fonts\\seguisb.ttf",
+            "C:\\Windows\\Fonts\\impact.ttf",
+            "C:\\Windows\\Fonts\\bahnschrift.ttf",
+            "C:\\Windows\\Fonts\\consola.ttf",
+            "C:\\Windows\\Fonts\\trebuc.ttf"
+        };
+        for (int i = 0; i < 6; ++i)
+        {
+            FILE* f = nullptr;
+            if (fopen_s(&f, files[i], "rb") == 0 && f)
+            {
+                fclose(f);
+                g_espFonts[i + 2] = io.Fonts->AddFontFromFileTTF(files[i], 16.0f, &espCfg);
+            }
+        }
+    }
+    g_espFonts[0] = font ? font : io.FontDefault;
+    for (int i = 0; i < 8; ++i)
+        if (!g_espFonts[i]) g_espFonts[i] = g_espFonts[0];
 }

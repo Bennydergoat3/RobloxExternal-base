@@ -18,10 +18,8 @@
 #include "../../../menu/resources/font.h"
 #include "../../../menu/overlay/settings.h"
 #include "../../../features/visual/preview/player_preview.h"
-#include "../../../features/visual/world/skyshader/skyshader.h"
 #include "../../../features/misc/hitsound/hitsound.h"
 #include "../../../features/misc/explorer/explorer.h"
-#include "./mascot.h"
 #include "../../../features/system/performance/performance.h"
 #include "../../../features/aim/raycast/raycast.h"
 #include "../../../features/aim/predict/predict.h"
@@ -4362,17 +4360,17 @@ inline void Render()
         ImVec2 inner_pos = ImVec2(pos.x + margin, pos.y + margin + header_space);
         ImVec2 inner_max = ImVec2(max.x - margin, max.y - margin);
         ImFont* tab_font = g_fontSmall ? g_fontSmall : ImGui::GetFont();
-        const char* sections[] = { "Aimbot", "Silent", "Visuals", "Exploits", "Misc", "Servers" };
+        const char* sections[] = { "Aimbot", "Silent", "Visuals", "Misc", "Servers" };
         const float tab_h = 22.0f;
         const float tab_top_y = inner_pos.y - tab_h;
         const float pad_x = 8.0f;
         const float tab_gap = 4.0f;
-        float tab_bounds_min_x[6];
-        float tab_bounds_max_x[6];
+        float tab_bounds_min_x[5];
+        float tab_bounds_max_x[5];
         float cur_tab_x = inner_pos.x + 12.0f;
         ImVec2 m = io.MousePos;
         bool tab_hovered = false;
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 5; i++)
         {
             ImVec2 text_sz = tab_font->CalcTextSizeA(13.0f, FLT_MAX, 0.0f, sections[i]);
             float w = floorf(text_sz.x + pad_x * 2.0f);
@@ -4391,14 +4389,14 @@ inline void Render()
             }
             cur_tab_x += w + tab_gap;
         }
-        if (g_activeTab < 0 || g_activeTab >= 6)
+        if (g_activeTab < 0 || g_activeTab >= 5)
         {
             g_activeTab = 0;
         }
         float active_min_x = tab_bounds_min_x[g_activeTab];
         float active_max_x = tab_bounds_max_x[g_activeTab];
         DrawTabbedContainer(dl, inner_pos, inner_max, active_min_x, active_max_x, tab_top_y, col_bg_frame, col_highlight, col_outline, col_accent_top);
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 5; i++)
         {
             float t_min_x = tab_bounds_min_x[i];
             float t_max_x = tab_bounds_max_x[i];
@@ -4418,6 +4416,10 @@ inline void Render()
         ImVec2 left_max = ImVec2(left_min.x + col_w, inner_max.y - group_pad);
         ImVec2 right_min = ImVec2(left_max.x + group_gap, inner_pos.y + group_pad + 6.0f);
         ImVec2 right_max = ImVec2(inner_max.x - group_pad, inner_max.y - group_pad);
+        const ImVec2 aim_left_top_min = left_min;
+        const ImVec2 aim_left_top_max = ImVec2(left_max.x, left_min.y + floorf((left_max.y - left_min.y) * 0.55f));
+        const ImVec2 aim_left_bot_min = ImVec2(left_min.x, aim_left_top_max.y + 10.0f);
+        const ImVec2 aim_left_bot_max = left_max;
         const float group_split_h = 265.0f;
         const float group_gap_v = 10.0f;
         ImVec2 v_left_top_min = left_min;
@@ -4430,7 +4432,13 @@ inline void Render()
         ImVec2 v_right_bot_min = ImVec2(right_min.x, right_max.y - misc_h);
         ImVec2 v_right_top_min = right_min;
         ImVec2 v_right_top_max = ImVec2(right_max.x, v_right_bot_min.y - group_gap_v);
-        if (g_activeTab == 2)
+        if (g_activeTab == 0)
+        {
+            DrawGroupBox(dl, aim_left_top_min, aim_left_top_max, "aimbot", tab_font, 13.0f, col_bg_group, col_highlight, col_outline);
+            DrawGroupBox(dl, aim_left_bot_min, aim_left_bot_max, "triggerbot", tab_font, 13.0f, col_bg_group, col_highlight, col_outline);
+            DrawGroupBox(dl, right_min, right_max, "other", tab_font, 13.0f, col_bg_group, col_highlight, col_outline);
+        }
+        else if (g_activeTab == 2)
         {
             DrawGroupBox(dl, v_left_top_min, v_left_top_max, "visuals", tab_font, 13.0f, col_bg_group, col_highlight, col_outline);
             DrawGroupBox(dl, v_left_bot_min, v_left_bot_max, "world", tab_font, 13.0f, col_bg_group, col_highlight, col_outline);
@@ -4439,8 +4447,8 @@ inline void Render()
         }
         else
         {
-            const char* group_titles_left[]  = { "aimbot", "silent", "visuals", "exploits", "misc", "servers" };
-            const char* group_titles_right[] = { "other", "other", "other", "other", "other", "server" };
+            const char* group_titles_left[]  = { "aimbot", "silent", "visuals", "misc", "servers" };
+            const char* group_titles_right[] = { "other", "other", "other", "other", "server" };
             DrawGroupBox(dl, left_min, left_max, group_titles_left[g_activeTab], tab_font, 13.0f, col_bg_group, col_highlight, col_outline);
             DrawGroupBox(dl, right_min, right_max, group_titles_right[g_activeTab], tab_font, 13.0f, col_bg_group, col_highlight, col_outline);
         }
@@ -4504,6 +4512,38 @@ inline void Render()
                     sl_hov |= DrawMinMaxSlider("##sl_deadzone", dl, ImVec2(left_min.x + 14.0f, y), col_avail_w, &S::aim_deadzone_min, &S::aim_deadzone_max, 0, 150, "Deadzone", "%d - %d", tab_font, 13.0f);
                     y += 33.0f;
                 }
+                cb_hov |= DrawCheckbox(dl, ImVec2(left_min.x + 14.0f, y), &S::hitbox_expander_enabled, "Hitbox expander", tab_font, 13.0f);
+                y += kCheckRowPitch;
+                if (S::hitbox_expander_enabled)
+                {
+                    sl_hov |= DrawSliderFloat("##sl_hbesize", dl, ImVec2(left_min.x + 14.0f, y), col_avail_w, &S::hitbox_expander_size, 0.5f, 25.0f, "Size", "%.1f", tab_font, 13.0f);
+                    y += 33.0f;
+                }
+                cb_hov |= DrawCheckbox(dl, ImVec2(left_min.x + 14.0f, y), &S::hitbox_expander_visual, "Visualize expansion", tab_font, 13.0f);
+                y += kCheckRowPitch;
+            }
+            {
+                float ty = aim_left_bot_min.y + 20.0f;
+                cb_hov |= DrawCheckbox(dl, ImVec2(aim_left_bot_min.x + 14.0f, ty), &S::triggerbot_enabled, "Triggerbot", tab_font, 13.0f);
+                kb_hov |= DrawKeybind("##triggerbot_key", dl, ImVec2(aim_left_bot_max.x - 14.0f, ty), &S::triggerbot_key, &S::triggerbot_key_mode, tab_font, 13.0f);
+                ty += kCheckRowPitch;
+                const char* tb_method_items[] = { "Screen", "Ray" };
+                dd_hov |= DrawDropdownSingle("##dd_tbmethod", dl, ImVec2(aim_left_bot_min.x + 14.0f, ty), col_avail_w, &S::triggerbot_method, tb_method_items, 2, "Method", tab_font, 13.0f);
+                ty += 37.0f;
+                const char* tb_part_items[] = { "Head", "Torso", "Pelvis", "Left arm", "Right arm", "Left leg", "Right leg" };
+                dd_hov |= DrawDropdownSingle("##dd_tbpart", dl, ImVec2(aim_left_bot_min.x + 14.0f, ty), col_avail_w, &S::triggerbot_part, tb_part_items, 7, "Target part", tab_font, 13.0f);
+                ty += 37.0f;
+                if (S::triggerbot_method == 0)
+                {
+                    sl_hov |= DrawSliderFloat("##sl_tbthresh", dl, ImVec2(aim_left_bot_min.x + 14.0f, ty), col_avail_w, &S::triggerbot_threshold, 1.0f, 60.0f, "Threshold", "%.0f px", tab_font, 13.0f);
+                    ty += 33.0f;
+                }
+                sl_hov |= DrawSliderFloat("##sl_tbdelay", dl, ImVec2(aim_left_bot_min.x + 14.0f, ty), col_avail_w, &S::triggerbot_delay, 0.0f, 500.0f, "Delay", "%.0f ms", tab_font, 13.0f);
+                ty += 33.0f;
+                cb_hov |= DrawCheckbox(dl, ImVec2(aim_left_bot_min.x + 14.0f, ty), &S::triggerbot_wallcheck, "Wall check", tab_font, 13.0f);
+                ty += kCheckRowPitch;
+                cb_hov |= DrawCheckbox(dl, ImVec2(aim_left_bot_min.x + 14.0f, ty), &S::triggerbot_team_check, "Team check", tab_font, 13.0f);
+                ty += kCheckRowPitch;
             }
             float ry = right_min.y + 20.0f;
             {
@@ -4841,16 +4881,6 @@ inline void Render()
             }
             kb_hov |= DrawKeybind("##nograss_key", dl, ImVec2(v_left_bot_max.x - 14.0f, y), &S::nograss_key, &S::nograss_key_mode, tab_font, 13.0f);
             y += kCheckRowPitch;
-            cb_hov |= DrawCheckbox(dl, ImVec2(v_left_bot_min.x + 14.0f, y), &S::world_skyshader_enabled, "Skyshader", tab_font, 13.0f);
-            {
-                QuestionItem sky_items[] = {
-                    MakeQDropdownSingle("##q_skyshaderstyle", "Style", &S::world_skyshader_style,
-                        thenwefuckin::world::skyshader::style_names(), thenwefuckin::world::skyshader::style_count())
-                };
-                kb_hov |= DrawQuestionButton("##qb_skyshader", dl, ImVec2(v_left_bot_max.x - 14.0f - KeybindTextWidth("##skyshader_key", S::world_skyshader_key, tab_font) - 8.0f, y), sky_items, 1, tab_font, 13.0f);
-            }
-            kb_hov |= DrawKeybind("##skyshader_key", dl, ImVec2(v_left_bot_max.x - 14.0f, y), &S::world_skyshader_key, &S::world_skyshader_key_mode, tab_font, 13.0f);
-            y += kCheckRowPitch;
             {
                 float wb_contentH = (y + s_worldScroll) - wb_contentTop;
                 float wb_viewH = wb_viewMax.y - wb_viewMin.y;
@@ -4889,23 +4919,10 @@ inline void Render()
             ry += kCheckRowPitch;
             cb_hov |= DrawCheckbox(dl, ImVec2(right_min.x + 14.0f, ry), &S::vis_team_check, "Team check", tab_font, 13.0f);
             ry += kCheckRowPitch;
-            cb_hov |= DrawCheckbox(dl, ImVec2(right_min.x + 14.0f, ry),                &S::chams_enabled, "Chams", tab_font, 13.0f);
-            cp_hov |= DrawColorPicker("##col_chams", dl, ImVec2(right_max.x - 14.0f - picker_sz.x, ry), picker_sz,
-                reinterpret_cast<ImVec4*>(S::chams_fill_color), &S::chams_outline, reinterpret_cast<ImVec4*>(S::chams_color));
-            {
-                static const char* const kChamsModeItems[] = { "Filled", "Wireframe" };
-                static const char* const kChamsStyleItems[] = {
-                    "Flat", "Lit", "Clay", "Glass", "Crystal",
-                    "Ice", "Prism", "Heat", "Core"
-                };
-                QuestionItem chams_items[] = {
-                    MakeQDropdownSingle("##q_chamsmode", "Mode", &S::chams_render_mode, kChamsModeItems, 2),
-                    MakeQDropdownSingle("##q_chamsstyle", "Style", &S::chams_style, kChamsStyleItems, 9),
-                    MakeQCheckbox("OUTLINE", &S::chams_outline),
-                    MakeQColorPicker("##q_chamsline", "Line color", reinterpret_cast<ImVec4*>(S::chams_color), nullptr)
-                };
-                kb_hov |= DrawQuestionButton("##qb_chams", dl, ImVec2(right_max.x - qb_right_off, ry), chams_items, 4, tab_font, 13.0f);
-            }
+            cb_hov |= DrawCheckbox(dl, ImVec2(right_min.x + 14.0f, ry), &S::esp_text_outline, "Text outline", tab_font, 13.0f);
+            ry += kCheckRowPitch;
+            sl_hov |= DrawSliderFloat("##sl_espdist", dl, ImVec2(right_min.x + 14.0f, ry), right_max.x - right_min.x - 28.0f, &S::esp_render_distance, 0.0f, 2000.0f, "Render distance", "%.0f", tab_font, 13.0f);
+            ry += 37.0f;
             ry += kCheckRowPitch;
             float my = v_right_bot_min.y + 20.0f;
             cb_hov |= DrawCheckbox(dl, ImVec2(v_right_bot_min.x + 14.0f, my), &S::world_ore_enabled, "Ores", tab_font, 13.0f);
@@ -5140,41 +5157,6 @@ inline void Render()
                 kb_hov |= DrawQuestionButton("##qb_antifling", dl, ImVec2(left_max.x - 14.0f, y), af_items, 2, tab_font, 13.0f);
             }
             y += kCheckRowPitch;
-            cb_hov |= DrawCheckbox(dl, ImVec2(left_min.x + 14.0f, y), &S::hitbox_expander_enabled, "Hitbox expander", tab_font, 13.0f);
-            y += kCheckRowPitch;
-            if (S::hitbox_expander_enabled)
-            {
-                sl_hov |= DrawSliderFloat("##sl_hbesize", dl, ImVec2(left_min.x + 14.0f, y), col_avail_w, &S::hitbox_expander_size, 0.5f, 25.0f, "Size", "%.1f", tab_font, 13.0f);
-                y += 33.0f;
-            }
-            y += kCheckRowPitch;
-            cb_hov |= DrawCheckbox(dl, ImVec2(left_min.x + 14.0f, y), &S::triggerbot_enabled, "Triggerbot", tab_font, 13.0f);
-            kb_hov |= DrawKeybind("##triggerbot_key", dl, ImVec2(left_max.x - 14.0f, y), &S::triggerbot_key, &S::triggerbot_key_mode, tab_font, 13.0f);
-            y += kCheckRowPitch;
-            if (S::triggerbot_enabled)
-            {
-                const char* tb_method_items[] = { "Screen", "Ray" };
-                dd_hov |= DrawDropdownSingle("##dd_tbmethod", dl, ImVec2(left_min.x + 14.0f, y), col_avail_w, &S::triggerbot_method, tb_method_items, 2, "Method", tab_font, 13.0f);
-                y += 37.0f;
-                const char* tb_part_items[] = { "Head", "Torso", "Pelvis", "Left arm", "Right arm", "Left leg", "Right leg" };
-                dd_hov |= DrawDropdownSingle("##dd_tbpart", dl, ImVec2(left_min.x + 14.0f, y), col_avail_w, &S::triggerbot_part, tb_part_items, 7, "Target part", tab_font, 13.0f);
-                y += 37.0f;
-                if (S::triggerbot_method == 0)
-                {
-                    sl_hov |= DrawSliderFloat("##sl_tbthresh", dl, ImVec2(left_min.x + 14.0f, y), col_avail_w, &S::triggerbot_threshold, 1.0f, 60.0f, "Threshold", "%.0f px", tab_font, 13.0f);
-                    y += 33.0f;
-                }
-                sl_hov |= DrawSliderFloat("##sl_tbdelay", dl, ImVec2(left_min.x + 14.0f, y), col_avail_w, &S::triggerbot_delay, 0.0f, 500.0f, "Delay", "%.0f ms", tab_font, 13.0f);
-                y += 33.0f;
-                cb_hov |= DrawCheckbox(dl, ImVec2(left_min.x + 14.0f, y), &S::triggerbot_wallcheck, "Wall check", tab_font, 13.0f);
-                y += kCheckRowPitch;
-                cb_hov |= DrawCheckbox(dl, ImVec2(left_min.x + 14.0f, y), &S::triggerbot_team_check, "Team check", tab_font, 13.0f);
-                y += kCheckRowPitch;
-            }
-        }
-        else if (g_activeTab == 4)
-        {
-            float y = left_min.y + 20.0f;
             cb_hov |= DrawCheckbox(dl, ImVec2(left_min.x + 14.0f, y), &S::walkspeed_enabled, "Walkspeed", tab_font, 13.0f);
             kb_hov |= DrawKeybind("##walkspeed_key", dl, ImVec2(left_max.x - 14.0f, y), &S::walkspeed_key, &S::walkspeed_key_mode, tab_font, 13.0f);
             kb_hov |= DrawWarnIndicator("##warn_walkspeed", dl, ImVec2(left_max.x - 14.0f - KeybindTextWidth("##walkspeed_key", S::walkspeed_key, tab_font) - 8.0f, y), kBannableWarnText, tab_font, 13.0f);
@@ -5317,10 +5299,17 @@ inline void Render()
                 btn_hov |= rh;
                 ry += 24.0f;
             }
-            cb_hov |= DrawCheckbox(dl, ImVec2(right_min.x + 14.0f, ry), &S::view_hitbox_enabled, "Hitbox", tab_font, 13.0f);
-            cp_hov |= DrawColorPicker("##col_hitbox", dl, ImVec2(right_max.x - 14.0f - picker_sz.x, ry), picker_sz,
-                reinterpret_cast<ImVec4*>(S::view_hitbox_color));
             ry += kCheckRowPitch;
+            ry += kCheckRowPitch;
+            cb_hov |= DrawCheckbox(dl, ImVec2(right_min.x + 14.0f, ry), &S::server_pos_enabled, "Server pos", tab_font, 13.0f);
+            cp_hov |= DrawColorPicker("##col_serverpos", dl, ImVec2(right_max.x - 14.0f - picker_sz.x, ry), picker_sz,
+                reinterpret_cast<ImVec4*>(S::server_pos_color));
+            ry += kCheckRowPitch;
+            if (S::server_pos_enabled)
+            {
+                sl_hov |= DrawSliderFloat("##sl_sppredict", dl, ImVec2(right_min.x + 14.0f, ry), right_max.x - right_min.x - 28.0f, &S::server_pos_prediction_ms, 0.0f, 400.0f, "Prediction", "%.0f ms", tab_font, 13.0f);
+                ry += 33.0f;
+            }
             cb_hov |= DrawCheckbox(dl, ImVec2(right_min.x + 14.0f, ry), &S::aim_lines_enabled, "Aim lines", tab_font, 13.0f);
             {
                 QuestionItem aimline_items[] = {
@@ -5332,7 +5321,7 @@ inline void Render()
             }
             ry += kCheckRowPitch;
         }
-        else if (g_activeTab == 5)
+        else if (g_activeTab == 4)
         {
             namespace SB = thenwefuckin::serverbrowser;
             SB::state_t& sb = SB::state();
@@ -5534,7 +5523,6 @@ inline void Render()
     }
     ImGui::End();
     DrawSnowOverlay(g_menuOpen, io.DisplaySize.x, io.DisplaySize.y, io.DeltaTime);
-    DrawChristmasMascot();
     ImGui::PopStyleColor(1);
     ImGui::PopStyleVar(5);
 }
@@ -5988,11 +5976,6 @@ inline std::string BuildConfigPayload(const char* name)
     j.b("box_fill_gradient", S::box_fill_gradient);
     j.b("skeleton_enabled", S::skeleton_enabled);
     j.b("skeleton_outline", S::skeleton_outline);
-    j.b("chams_enabled", S::chams_enabled);
-    j.i("chams_render_mode", S::chams_render_mode);
-    j.i("chams_style", S::chams_style);
-    j.b("chams_native", S::chams_native);
-    j.b("chams_outline", S::chams_outline);
     j.b("health_enabled", S::health_enabled);
     j.b("health_outline", S::health_outline);
     j.b("health_gradient", S::health_gradient);
@@ -6111,6 +6094,8 @@ inline std::string BuildConfigPayload(const char* name)
     j.i("infjump_key_mode", S::infjump_key_mode);
     j.b("time_enabled", S::time_enabled);
     j.f("time_value", (double)S::time_value);
+    j.f("esp_render_distance", (double)S::esp_render_distance);
+    j.b("esp_text_outline", S::esp_text_outline);
     j.i("time_key", S::time_key);
     j.i("time_key_mode", S::time_key_mode);
     j.b("night_enabled", S::night_enabled);
@@ -6123,10 +6108,6 @@ inline std::string BuildConfigPayload(const char* name)
     j.i("world_fog_key", S::world_fog_key);
     j.i("world_fog_key_mode", S::world_fog_key_mode);
     j.arr4("world_fog_color", S::world_fog_color);
-    j.i("world_skyshader_style", S::world_skyshader_style);
-    j.b("world_skyshader_enabled", S::world_skyshader_enabled);
-    j.i("world_skyshader_key", S::world_skyshader_key);
-    j.i("world_skyshader_key_mode", S::world_skyshader_key_mode);
     j.b("world_exposure_enabled", S::world_exposure_enabled);
     j.f("world_exposure_value", (double)S::world_exposure_value);
     j.i("world_exposure_key", S::world_exposure_key);
@@ -6238,8 +6219,6 @@ inline std::string BuildConfigPayload(const char* name)
     j.arr4("distance_outline_color", S::distance_outline_color);
     j.arr4("tool_color", S::tool_color);
     j.arr4("tool_outline_color", S::tool_outline_color);
-    j.arr4("chams_color", S::chams_color);
-    j.arr4("chams_fill_color", S::chams_fill_color);
     j.arr4("tracer_color", S::tracer_color);
     j.arr4("tracer_outline_color", S::tracer_outline_color);
     j.arr4("oof_color", S::oof_color);
@@ -6421,11 +6400,6 @@ inline bool ApplyConfigRaw(const std::string& raw)
     get_bool("box_fill_gradient", S::box_fill_gradient);
     get_bool("skeleton_enabled", S::skeleton_enabled);
     get_bool("skeleton_outline", S::skeleton_outline);
-    get_bool("chams_enabled", S::chams_enabled);
-    get_int("chams_render_mode", S::chams_render_mode);
-    get_int("chams_style", S::chams_style);
-    get_bool("chams_native", S::chams_native);
-    get_bool("chams_outline", S::chams_outline);
     get_bool("health_enabled", S::health_enabled);
     get_bool("health_outline", S::health_outline);
     get_bool("health_gradient", S::health_gradient);
@@ -6554,6 +6528,8 @@ inline bool ApplyConfigRaw(const std::string& raw)
     get_bool("triggerbot_team_check", S::triggerbot_team_check);
     get_bool("time_enabled", S::time_enabled);
     get_float("time_value", S::time_value);
+    get_float("esp_render_distance", S::esp_render_distance);
+    get_bool("esp_text_outline", S::esp_text_outline);
     get_int("time_key", S::time_key);
     get_int("time_key_mode", S::time_key_mode);
     get_bool("night_enabled", S::night_enabled);
@@ -6565,10 +6541,6 @@ inline bool ApplyConfigRaw(const std::string& raw)
     get_float("world_fog_end", S::world_fog_end);
     get_int("world_fog_key", S::world_fog_key);
     get_int("world_fog_key_mode", S::world_fog_key_mode);
-    get_int("world_skyshader_style", S::world_skyshader_style);
-    get_bool("world_skyshader_enabled", S::world_skyshader_enabled);
-    get_int("world_skyshader_key", S::world_skyshader_key);
-    get_int("world_skyshader_key_mode", S::world_skyshader_key_mode);
     get_bool("world_exposure_enabled", S::world_exposure_enabled);
     get_float("world_exposure_value", S::world_exposure_value);
     get_int("world_exposure_key", S::world_exposure_key);
@@ -6642,8 +6614,6 @@ inline bool ApplyConfigRaw(const std::string& raw)
     get_col_arr("distance_outline_color", S::distance_outline_color);
     get_col_arr("tool_color", S::tool_color);
     get_col_arr("tool_outline_color", S::tool_outline_color);
-    get_col_arr("chams_color", S::chams_color);
-    get_col_arr("chams_fill_color", S::chams_fill_color);
     get_col_arr("flags_color", S::flags_color);
     get_col_arr("flags_outline_color", S::flags_outline_color);
     get_col_arr("flags_team_color", S::flags_team_color);

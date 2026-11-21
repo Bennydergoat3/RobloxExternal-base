@@ -19,6 +19,7 @@
 #include "../tracer/tracer.h"
 #include "../oof/oof.h"
 #include "../../../menu/resources/font.h"
+#include "../../../utility/global/globals.h"
 #include <vector>
 #include <unordered_map>
 #include <chrono>
@@ -31,16 +32,46 @@ static constexpr float kStaticBoxAspect = 0.72f;
 static constexpr float kStaticBoxPadY   = 5.0f;
 namespace thenwefuckin::visual
 {
+    static inline ImFont* espFont()
+    {
+        ImFont* f = g_espFonts[0];
+        if (!f) f = g_verdanaFont ? g_verdanaFont : ImGui::GetFont();
+        return f;
+    }
+    static inline float espFontSize()
+    {
+        return 13.0f;
+    }
     static inline void DrawVisualText(ImDrawList* dl, ImFont* font, float fontSize, float x, float y, ImU32 col, bool outline, ImU32 outlineCol, const char* text)
     {
         if (!dl || !text || !text[0]) return;
-        if (!font) font = g_verdanaFont ? g_verdanaFont : ImGui::GetFont();
+        font = espFont();
+        fontSize = espFontSize();
+        outline = settings::esp_text_outline;
         float ix = std::floor(x);
         float iy = std::floor(y);
         if (outline) {
             dl->AddText(font, fontSize, ImVec2(ix + 1.0f, iy + 1.0f), outlineCol, text);
         }
         dl->AddText(font, fontSize, ImVec2(ix, iy), col, text);
+    }
+    static inline void drawWireBox(ImDrawList* dl, const math::vec3& center, const math::vec3& half,
+        const math::view_matrix& view, float fw, float fh, ImU32 col, float thickness)
+    {
+        math::vec2 c[8];
+        for (int i = 0; i < 8; ++i)
+        {
+            const math::vec3 p{
+                center.x + ((i & 1) ? half.x : -half.x),
+                center.y + ((i & 2) ? half.y : -half.y),
+                center.z + ((i & 4) ? half.z : -half.z) };
+            if (!projection::to_screen(p, view, fw, fh, c[i]))
+                return;
+        }
+        static const int edges[12][2] = {
+            {0,1},{2,3},{4,5},{6,7},{0,2},{1,3},{4,6},{5,7},{0,4},{1,5},{2,6},{3,7} };
+        for (const auto& e : edges)
+            dl->AddLine(ImVec2(c[e[0]].x, c[e[0]].y), ImVec2(c[e[1]].x, c[e[1]].y), col, thickness);
     }
     static inline data::rect projectBoxPoints(const std::vector<math::vec3>& pts, const math::view_matrix& view, float screenW, float screenH, const math::vec3& camPos)
     {
@@ -183,7 +214,7 @@ namespace thenwefuckin::visual
 
         wcache::update(fw, fh);
         bool any_flags = settings::flags_enabled && (settings::flags_team || settings::flags_state || settings::flags_health);
-        if (!settings::box_enabled && !settings::skeleton_enabled && !settings::chams_enabled && !settings::health_enabled && !settings::name_enabled && !settings::headdot_enabled && !settings::distance_enabled && !settings::tool_enabled && !any_flags && !settings::tracer_enabled && !settings::oof_enabled && !settings::aim_tracer && !settings::aim_enabled && !settings::silent_enabled && !settings::view_hitbox_enabled && !settings::aim_lines_enabled && !settings::aim_autoshoot) return;
+        if (!settings::box_enabled && !settings::server_pos_enabled && !settings::hitbox_expander_visual && !settings::skeleton_enabled && !settings::health_enabled && !settings::name_enabled && !settings::headdot_enabled && !settings::distance_enabled && !settings::tool_enabled && !any_flags && !settings::tracer_enabled && !settings::oof_enabled && !settings::aim_tracer && !settings::aim_enabled && !settings::silent_enabled && !settings::view_hitbox_enabled && !settings::aim_lines_enabled && !settings::aim_autoshoot) return;
         if (!wcache::viewValid) return;
         const math::view_matrix& view = wcache::view;
         const math::vec3& camPos = wcache::camPos;
@@ -204,11 +235,27 @@ namespace thenwefuckin::visual
             skelCol = ImGui::ColorConvertFloat4ToU32(ImVec4(settings::skeleton_color[0], settings::skeleton_color[1], settings::skeleton_color[2], 1.0f));
             skelOutlineCol = ImGui::ColorConvertFloat4ToU32(ImVec4(settings::skeleton_outline_color[0], settings::skeleton_outline_color[1], settings::skeleton_outline_color[2], 1.0f));
         }
-        ImFont* verdana = g_verdanaFont ? g_verdanaFont : ImGui::GetFont();
+        ImU32 serverPosCol = ImGui::ColorConvertFloat4ToU32(ImVec4(settings::server_pos_color[0], settings::server_pos_color[1], settings::server_pos_color[2], 1.0f));
+        ImU32 hitboxVisualCol = ImGui::ColorConvertFloat4ToU32(ImVec4(settings::hitbox_expander_visual_color[0], settings::hitbox_expander_visual_color[1], settings::hitbox_expander_visual_color[2], 1.0f));
+        const float predictSec = settings::server_pos_prediction_ms * 0.001f;
+        const math::vec3 predictHalf{ 2.0f, 3.0f, 2.0f };
+        const float expandHalf = settings::hitbox_expander_size * 0.5f;
+        const math::vec3 expandBox{ expandHalf, expandHalf, expandHalf };
+        ImFont* verdana = espFont();
         for (auto& wc : wcache::entries)
         {
             if (!wc.valid) continue;
             if (!thenwefuckin::aim::lock_matches(wc.playerAddr)) continue;
+            if (settings::esp_render_distance > 0.0f &&
+                (wc.root - camPos).length() > settings::esp_render_distance) continue;
+            if (settings::server_pos_enabled && wc.lc.rootPrim)
+            {
+                const math::vec3 vel = g_proc->read<math::vec3>(wc.lc.rootPrim + Offsets::Primitive::AssemblyLinearVelocity);
+                const math::vec3 pos{ wc.root.x + vel.x * predictSec, wc.root.y + vel.y * predictSec, wc.root.z + vel.z * predictSec };
+                drawWireBox(dl, pos, predictHalf, view, fw, fh, serverPosCol, 1.5f);
+            }
+            if (settings::hitbox_expander_visual && wc.lc.rootPrim)
+                drawWireBox(dl, wc.root, expandBox, view, fw, fh, hitboxVisualCol, 1.5f);
             data::rect rc{};
             if (thenwefuckin::settings::box_mode == 1 && wc.hasPts3d && !wc.pts3d.empty()) {
                 data::rect dyn = projectBoxPoints(wc.pts3d, view, fw, fh, camPos);
@@ -427,7 +474,7 @@ namespace thenwefuckin::visual
             {
                 ImU32 nameCol = ImGui::ColorConvertFloat4ToU32(ImVec4(settings::name_color[0], settings::name_color[1], settings::name_color[2], 1.0f));
                 ImU32 nameOutlineCol = ImGui::ColorConvertFloat4ToU32(ImVec4(settings::name_outline_color[0], settings::name_outline_color[1], settings::name_outline_color[2], 1.0f));
-                float fontSize = 13.0f;
+                float fontSize = espFontSize();
                 ImVec2 ts = verdana->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, wc.name.c_str());
                 float tx = rc.x0 + (rc.x1 - rc.x0) * 0.5f - ts.x * 0.5f;
                 float ty = rc.y0 - ts.y - 3.0f;
@@ -496,8 +543,8 @@ namespace thenwefuckin::visual
                 char buf[32];
                 if (metersDist < 10.0f) snprintf(buf, sizeof(buf), "%.1fm", metersDist);
                 else snprintf(buf, sizeof(buf), "%.0fm", metersDist);
-                ImFont* font = g_verdanaFont ? g_verdanaFont : ImGui::GetFont();
-                float fontSize = 13.0f;
+                ImFont* font = espFont();
+                float fontSize = espFontSize();
                 distTs = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, buf);
                 float tx = rc.x0 + (rc.x1 - rc.x0) * 0.5f - distTs.x * 0.5f;
                 float ty = distY;
@@ -514,8 +561,8 @@ namespace thenwefuckin::visual
                 if (inRange)
                 {
                     const char* toolTxt = wc.tool.empty() ? "None" : wc.tool.c_str();
-                    ImFont* font = g_verdanaFont ? g_verdanaFont : ImGui::GetFont();
-                    float fontSize = 13.0f;
+                    ImFont* font = espFont();
+                    float fontSize = espFontSize();
                     ImVec2 ts = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, toolTxt);
                     float tx = rc.x0 + (rc.x1 - rc.x0) * 0.5f - ts.x * 0.5f;
                     float ty = distY;
@@ -526,8 +573,8 @@ namespace thenwefuckin::visual
             }
             if (settings::flags_enabled && (settings::flags_team || settings::flags_state || settings::flags_health))
             {
-                ImFont* font = g_verdanaFont ? g_verdanaFont : ImGui::GetFont();
-                float fontSize = 13.0f;
+                ImFont* font = espFont();
+                float fontSize = espFontSize();
                 float fx = rc.x1 + 4.0f;
                 float fy = rc.y0;
                 if (settings::flags_team && !wc.team.empty())
@@ -626,7 +673,7 @@ namespace thenwefuckin::visual
                 float ey = cy + dy * settings::oof_radius;
                 ex = std::clamp(ex, 30.0f, (float)w-30.0f); ey = std::clamp(ey, 30.0f, (float)h-30.0f);
                 ImFont* f = g_verdanaSmallFont ? g_verdanaSmallFont : (g_verdanaFont ? g_verdanaFont : ImGui::GetFont());
-                float fs = 10.0f;
+                float fs = espFontSize();
                 float yOff = 0;
                 float inwardX = -dx * 18.0f;
                 float inwardY = -dy * 18.0f;

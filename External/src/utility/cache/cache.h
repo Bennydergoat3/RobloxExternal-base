@@ -1413,6 +1413,7 @@ namespace thenwefuckin::pcache
     inline std::chrono::steady_clock::time_point lastTopo{};
     inline std::chrono::steady_clock::time_point lastMeta{};
     inline int topoTick = 0;
+    inline std::size_t topoCursor = 0;
     inline std::uintptr_t aim_prim(const visual::LimbCache& lc, int part)
     {
         switch (part)
@@ -1549,8 +1550,7 @@ namespace thenwefuckin::pcache
         if (!g_proc || !g_proc->connected() || !g_ctx.players || !g_ctx.local_player)
         {
             std::lock_guard<std::mutex> lk(mtx);
-            if (!entries.empty())
-                entries.clear();
+            entries.clear();
             return;
         }
         const auto now = std::chrono::steady_clock::now();
@@ -1558,65 +1558,69 @@ namespace thenwefuckin::pcache
             std::chrono::duration_cast<std::chrono::milliseconds>(now - lastFast).count() < 16)
             return;
         lastFast = now;
-        bool respawned = false;
+        // A failed health read leaves the last value in place: dropping the
+        // record here is what made players disappear for a moment and never
+        // come back on some machines.
         {
             std::lock_guard<std::mutex> lk(mtx);
             for (auto& e : entries)
             {
-                if (!e.valid)
-                    continue;
-                const std::uintptr_t curModel =
-                    g_proc->read<std::uintptr_t>(e.player + Offsets::Player::ModelInstance);
-                if (curModel && curModel != e.model)
+                const std::uintptr_t model = g_proc->read<std::uintptr_t>(e.player + Offsets::Player::ModelInstance);
+                if (model != e.model)
                 {
-                    e.valid = false;
-                    respawned = true;
-                    continue;
-                }
-                std::uintptr_t par = g_proc->read<std::uintptr_t>(e.model + Offsets::Instance::Parent);
-                if (!par)
-                {
-                    e.valid = false;
+                    e.model = 0;
+                    e.humanoid = 0;
+                    e.hp = 0.0f;
+                    e.lc = visual::LimbCache{};
                     continue;
                 }
-                if (e.humanoid)
-                {
-                    float hp = g_proc->read<float>(e.humanoid + Offsets::Humanoid::Health);
-                    float mx = g_proc->read<float>(e.humanoid + Offsets::Humanoid::MaxHealth);
-                    e.hp = hp;
-                    if (mx > 0.0f)
-                        e.maxHp = mx;
-                    if (hp <= 0.0f)
-                    {
-                        e.valid = false;
-                        continue;
-                    }
-                }
+                if (!e.humanoid)
+                    continue;
+                const float hp = g_proc->read<float>(e.humanoid + Offsets::Humanoid::Health);
+                const float mx = g_proc->read<float>(e.humanoid + Offsets::Humanoid::MaxHealth);
+                if (mx > 0.0f)
+                    e.maxHp = mx;
+                e.hp = hp;
             }
-            entries.erase(std::remove_if(entries.begin(), entries.end(),
-                [](const Entry& e) { return !e.valid; }), entries.end());
         }
-        if (respawned)
-            lastTopo = std::chrono::steady_clock::time_point{};
         if (lastTopo != std::chrono::steady_clock::time_point{} &&
             std::chrono::duration_cast<std::chrono::milliseconds>(now - lastTopo).count() < 500)
             return;
         lastTopo = now;
         ++topoTick;
-        bool rescanMeta = (topoTick % 4) == 0;
-        if (lastMeta == std::chrono::steady_clock::time_point{})
-            rescanMeta = true;
-        std::uintptr_t localAddr = g_ctx.local_player.addr;
-        auto plist = g_ctx.player_list();
+        const bool rescanMeta = (lastMeta == std::chrono::steady_clock::time_point{}) || (topoTick % 4) == 0;
+        const std::uintptr_t localAddr = g_ctx.local_player.addr;
+        const auto plist = g_ctx.player_list();
+        std::unordered_set<std::uintptr_t> roster;
+        roster.reserve(plist.size());
+        for (const auto& pl : plist)
+        {
+            if (pl.addr)
+                roster.insert(pl.addr);
+        }
+        // Only a player that left the server is evicted. Everything else keeps
+        // its record, so a failed read or a slow rebuild never blanks the list.
         {
             std::lock_guard<std::mutex> lk(mtx);
-            for (auto& e : entries)
-                e.valid = false;
+            entries.erase(std::remove_if(entries.begin(), entries.end(),
+                [&roster](const Entry& e) { return roster.find(e.player) == roster.end(); }),
+                entries.end());
         }
-        int freshBudget = 10;
-        for (auto& pl : plist)
+        constexpr std::size_t kRebuildPerPass = 6;
+        std::size_t rebuilt = 0;
+        for (std::size_t i = 0; i < plist.size() && rebuilt < kRebuildPerPass; ++i)
         {
+            const auto& pl = plist[(topoCursor + i) % plist.size()];
             if (!pl.addr || pl.addr == localAddr)
+                continue;
+            std::uintptr_t modelAddr = g_proc->read<std::uintptr_t>(pl.addr + Offsets::Player::ModelInstance);
+            if (!modelAddr && g_ctx.workspace)
+            {
+                const std::string pname = pl.name();
+                if (!pname.empty())
+                    modelAddr = g_ctx.workspace.find_child(pname).addr;
+            }
+            if (!modelAddr)
                 continue;
             Entry* slot = nullptr;
             {
@@ -1630,75 +1634,43 @@ namespace thenwefuckin::pcache
                     }
                 }
             }
-            std::uintptr_t modelAddr = g_proc->read<std::uintptr_t>(pl.addr + Offsets::Player::ModelInstance);
-            if (!modelAddr)
-            {
-                if (!g_ctx.workspace)
-                    continue;
-                std::string pname = pl.name();
-                if (pname.empty())
-                    continue;
-                node direct = g_ctx.workspace.find_child(pname);
-                if (direct.addr)
-                    modelAddr = direct.addr;
-            }
-            if (!modelAddr)
-                continue;
-            std::uintptr_t mpar = g_proc->read<std::uintptr_t>(modelAddr + Offsets::Instance::Parent);
-            if (!mpar)
-                continue;
             if (slot && slot->model == modelAddr && slot->lc.headPrim)
             {
-                std::uintptr_t rp = g_proc->read<std::uintptr_t>(slot->lc.headPrim + Offsets::Instance::Parent);
-                if (rp)
+                if (rescanMeta)
                 {
-                    const auto teamNow = g_proc->read<std::uintptr_t>(pl.addr + Offsets::Player::Team);
-                    if (rescanMeta && teamNow != slot->team)
-                        slot->teamStr = teamNow ? node{ teamNow }.name() : std::string{};
-                    slot->team = teamNow;
-                    if (slot->humanoid)
-                    {
-                        float hp = g_proc->read<float>(slot->humanoid + Offsets::Humanoid::Health);
-                        float mx = g_proc->read<float>(slot->humanoid + Offsets::Humanoid::MaxHealth);
-                        slot->hp = hp;
-                        if (mx > 0.0f)
-                            slot->maxHp = mx;
-                        if (hp <= 0.0f)
-                            continue;
-                    }
-                    slot->valid = true;
-                    continue;
+                    const std::uintptr_t team = g_proc->read<std::uintptr_t>(pl.addr + Offsets::Player::Team);
+                    slot->team = team;
+                    slot->teamStr = team ? node{ team }.name() : std::string{};
                 }
-            }
-            if (freshBudget <= 0)
                 continue;
-            --freshBudget;
+            }
+            if (!g_proc->read<std::uintptr_t>(modelAddr + Offsets::Instance::Parent))
+                continue;
             node character{ modelAddr };
-            visual::LimbCache lc = build_limbs(character);
+            const visual::LimbCache lc = build_limbs(character);
             if (!lc.headPrim)
                 continue;
-            float hp = 100.0f, mx = 100.0f;
+            float hp = 100.0f;
+            float mx = 100.0f;
             if (lc.humanoidAddr)
             {
                 hp = g_proc->read<float>(lc.humanoidAddr + Offsets::Humanoid::Health);
                 mx = g_proc->read<float>(lc.humanoidAddr + Offsets::Humanoid::MaxHealth);
                 if (mx <= 0.0f)
                     mx = 100.0f;
-                if (hp <= 0.0f)
-                    continue;
             }
-            std::uintptr_t team = g_proc->read<std::uintptr_t>(pl.addr + Offsets::Player::Team);
             Entry c{};
             c.player = pl.addr;
             c.model = modelAddr;
             c.humanoid = lc.humanoidAddr;
-            c.team = team;
+            c.team = g_proc->read<std::uintptr_t>(pl.addr + Offsets::Player::Team);
             c.lc = lc;
             c.hp = hp;
             c.maxHp = mx;
             c.name = pl.name();
-            c.teamStr = team ? node{ team }.name() : std::string{};
+            c.teamStr = c.team ? node{ c.team }.name() : std::string{};
             c.isR6 = lc.isR6;
+            c.valid = true;
             if (settings::tool_enabled)
             {
                 for (auto& child : character.children())
@@ -1710,7 +1682,6 @@ namespace thenwefuckin::pcache
                     }
                 }
             }
-            c.valid = true;
             {
                 std::lock_guard<std::mutex> lk(mtx);
                 limbMap[modelAddr] = lc;
@@ -1719,7 +1690,10 @@ namespace thenwefuckin::pcache
                 else
                     entries.push_back(std::move(c));
             }
+            ++rebuilt;
         }
+        if (!plist.empty())
+            topoCursor = (topoCursor + kRebuildPerPass) % plist.size();
         if (rescanMeta)
         {
             lastMeta = now;
@@ -1727,9 +1701,7 @@ namespace thenwefuckin::pcache
             std::lock_guard<std::mutex> lk(mtx);
             for (auto& e : entries)
             {
-                if (!e.valid)
-                    continue;
-                std::uintptr_t t = g_proc->read<std::uintptr_t>(e.player + Offsets::Player::Team);
+                const std::uintptr_t t = g_proc->read<std::uintptr_t>(e.player + Offsets::Player::Team);
                 if (t != e.team)
                 {
                     e.team = t;
@@ -1749,15 +1721,10 @@ namespace thenwefuckin::pcache
                     }
                 }
             }
-        }
-        {
-            std::lock_guard<std::mutex> lk(mtx);
-            entries.erase(std::remove_if(entries.begin(), entries.end(),
-                [](const Entry& e) { return !e.valid; }), entries.end());
             if (limbMap.size() > 256)
             {
                 std::unordered_set<std::uintptr_t> aliveModels;
-                for (auto& e : entries)
+                for (const auto& e : entries)
                     aliveModels.insert(e.model);
                 for (auto it = limbMap.begin(); it != limbMap.end();)
                 {
@@ -2007,7 +1974,10 @@ namespace thenwefuckin::visual::wcache
         bool need3dBox = (settings::box_mode == 1);
         bool needFullLimbs = needSkel || need3dBox;
         (void)needFullLimbs;
-        std::vector<WorldCache> next;
+        // One buffer, reused every update: entries.swap(next) below hands the
+        // capacity straight back, so the per-frame vector allocation is gone.
+        static std::vector<WorldCache> next;
+        next.clear();
         if (pfMode)
         {
             build_pf_world(next, fw, fh);
@@ -2015,22 +1985,25 @@ namespace thenwefuckin::visual::wcache
         else
         {
             pcache::update();
-            std::vector<pcache::Entry> snapshot;
-            {
-                std::lock_guard<std::mutex> lk(pcache::mtx);
-                snapshot = pcache::entries;
-            }
-            next.reserve(snapshot.size());
+            // Read the player cache in place instead of copying it first. The
+            // old snapshot duplicated every name string, tool string and limb
+            // record once per update, which is the bulk of the per-frame cost
+            // with a full server.
+            const std::lock_guard<std::mutex> lk(pcache::mtx);
+            next.reserve(pcache::entries.size());
             uintptr_t localTeamAddr = 0;
             if (settings::vis_team_check && g_ctx.local_player.addr)
                 localTeamAddr = g_proc->read<uintptr_t>(g_ctx.local_player.addr + Offsets::Player::Team);
-            for (auto& pe : snapshot)
+            for (auto& pe : pcache::entries)
             {
+                if (!pe.valid || pe.player == g_ctx.local_player.addr)
+                    continue;
+                if (settings::vis_team_check && localTeamAddr && pe.team && pe.team == localTeamAddr)
+                    continue;
+                if (!pe.lc.headPrim)
+                    continue;
                 WorldCache wc{};
                 wc.playerAddr = pe.player;
-                if (pe.player == g_ctx.local_player.addr) { next.push_back(std::move(wc)); continue; }
-                if (settings::vis_team_check && localTeamAddr && pe.team && pe.team == localTeamAddr) { next.push_back(std::move(wc)); continue; }
-                if (pe.hp <= 0.f) { next.push_back(std::move(wc)); continue; }
                 wc.hp = pe.hp;
                 wc.maxHp = pe.maxHp > 0 ? pe.maxHp : 100.f;
                 wc.name = pe.name;
@@ -2038,10 +2011,10 @@ namespace thenwefuckin::visual::wcache
                     wc.tool = pe.tool;
                 if (settings::flags_enabled && settings::flags_team)
                     wc.team = pe.teamStr;
-                LimbCache lc = pe.lc;
-                if (lc.headPrim == 0) { next.push_back(std::move(wc)); continue; }
+                const LimbCache& lc = pe.lc;
                 wc.head = getPos(lc.headPrim);
-                if (wc.head.x == 0 && wc.head.y == 0 && wc.head.z == 0) { next.push_back(wc); continue; }
+                if (wc.head.x == 0 && wc.head.y == 0 && wc.head.z == 0)
+                    continue;
                 wc.root = lc.rootPrim ? getPos(lc.rootPrim) : math::vec3{};
                 float drop = lc.isR6 ? 3.0f : 2.5f;
                 if ((wc.root.x == 0 && wc.root.y == 0 && wc.root.z == 0) || (wc.head - wc.root).length() > 25.0f)
@@ -2053,11 +2026,14 @@ namespace thenwefuckin::visual::wcache
                     float dh = (wc.head - g_ctx.local_pos).length();
                     float dr = (wc.root - g_ctx.local_pos).length();
                     float nearest = dh < dr ? dh : dr;
-                    if (nearest > settings::visual_maxdist) { next.push_back(std::move(wc)); continue; }
+                    if (nearest > settings::visual_maxdist)
+                        continue;
                     math::vec2 hs{};
-                    if (!projection::to_screen(wc.head, view, fw, fh, hs)) { next.push_back(std::move(wc)); continue; }
+                    if (!projection::to_screen(wc.head, view, fw, fh, hs))
+                        continue;
                     const float m = 80.0f;
-                    if (hs.x < -m || hs.x > fw + m || hs.y < -m || hs.y > fh + m) { next.push_back(std::move(wc)); continue; }
+                    if (hs.x < -m || hs.x > fw + m || hs.y < -m || hs.y > fh + m)
+                        continue;
                 }
                 if (settings::flags_enabled && settings::flags_state && pe.humanoid)
                 {
@@ -2147,6 +2123,10 @@ namespace thenwefuckin::visual::wcache
                     ++it;
             }
         }
+        // Team names are stable for a session, but the map had no bound at all;
+        // a server that reassigns team folders would grow it forever.
+        if (teamNames.size() > 256)
+            teamNames.clear();
         entries.swap(next);
     }
     inline void clear()

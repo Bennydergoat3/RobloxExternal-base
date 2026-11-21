@@ -34,26 +34,12 @@ namespace thenwefuckin::misc::freecam
         int s_savedCamType = 0;
         bool s_haveSavedCam = false;
         uintptr_t s_hrpPrim = 0;
-        bool s_hrpWasAnchored = false;
         uintptr_t s_camAddr = 0;
         uintptr_t s_camPrim = 0;
         bool s_camIsPart = false;
         bool s_savedIsPart = false;
         std::chrono::steady_clock::time_point s_lastCamResolve{};
         static constexpr int kCamTypeScriptable = 6;
-        void set_hrp_anchored(uintptr_t prim, bool anchored)
-        {
-            if (!prim || !g_proc || !g_proc->connected() || !Offsets::Primitive::PrimitiveFlags)
-                return;
-            uint8_t flags = g_proc->read<uint8_t>(prim + Offsets::Primitive::PrimitiveFlags);
-            bool has = (flags & Offsets::PrimitiveFlags::Anchored) != 0;
-            if (has == anchored)
-                return;
-            uint8_t next = anchored
-                ? static_cast<uint8_t>(flags | Offsets::PrimitiveFlags::Anchored)
-                : static_cast<uint8_t>(flags & ~Offsets::PrimitiveFlags::Anchored);
-            g_proc->write<uint8_t>(prim + Offsets::Primitive::PrimitiveFlags, next);
-        }
         void zero_hrp_velocity(uintptr_t prim)
         {
             if (!prim || !g_proc || !g_proc->connected())
@@ -240,7 +226,6 @@ namespace thenwefuckin::misc::freecam
             }
             if (s_hrpPrim)
             {
-                set_hrp_anchored(s_hrpPrim, s_hrpWasAnchored);
                 zero_hrp_velocity(s_hrpPrim);
                 s_hrpPrim = 0;
             }
@@ -289,13 +274,7 @@ namespace thenwefuckin::misc::freecam
             }
             {
                 s_hrpPrim = resolve_hrp_prim();
-                if (s_hrpPrim && Offsets::Primitive::PrimitiveFlags)
-                {
-                    uint8_t flags = g_proc->read<uint8_t>(s_hrpPrim + Offsets::Primitive::PrimitiveFlags);
-                    s_hrpWasAnchored = (flags & Offsets::PrimitiveFlags::Anchored) != 0;
-                    set_hrp_anchored(s_hrpPrim, true);
-                    zero_hrp_velocity(s_hrpPrim);
-                }
+                zero_hrp_velocity(s_hrpPrim);
             }
             s_lastTick = now;
             s_active = true;
@@ -322,20 +301,9 @@ namespace thenwefuckin::misc::freecam
                 s_speedLocked = true;
             }
             if (!s_hrpPrim)
-            {
                 s_hrpPrim = resolve_hrp_prim();
-                if (s_hrpPrim && Offsets::Primitive::PrimitiveFlags)
-                {
-                    uint8_t flags = g_proc->read<uint8_t>(s_hrpPrim + Offsets::Primitive::PrimitiveFlags);
-                    s_hrpWasAnchored = (flags & Offsets::PrimitiveFlags::Anchored) != 0;
-                }
-            }
-            if (s_hrpPrim)
-            {
-                set_hrp_anchored(s_hrpPrim, true);
-                zero_hrp_velocity(s_hrpPrim);
-            }
         }
+        zero_hrp_velocity(s_hrpPrim);
         bool canInput = roblox_foreground() && !g_menuOpen;
         if (canInput)
         {

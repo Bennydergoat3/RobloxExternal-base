@@ -69,13 +69,6 @@ namespace thenwefuckin::settings
     inline float tracer_outline_color[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
     inline int   tracer_origin = 0;
     inline float tracer_thickness = 1.2f;
-    inline bool  chams_enabled = false;
-    inline int   chams_render_mode = 0;
-    inline int   chams_style = 0;
-    inline bool  chams_native = false;
-    inline bool  chams_outline = false;
-    inline float chams_color[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-    inline float chams_fill_color[4] = { 0.45f, 0.7f, 1.0f, 0.35f };
     inline bool  oof_enabled = false;
     inline float oof_color[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
     inline bool  oof_outline = true;
@@ -150,11 +143,18 @@ namespace thenwefuckin::settings
     inline float antifling_save_interval = 0.5f;
     inline bool  hitbox_expander_enabled = false;
     inline float hitbox_expander_size = 2.5f;
+    inline bool  hitbox_expander_visual = false;
+    inline float hitbox_expander_visual_color[4] = { 1.0f, 0.85f, 0.20f, 1.0f };
     inline bool  aim_lines_enabled = false;
     inline float aim_lines_color[4] = { 1.0f, 0.0f, 0.0f, 1.0f };
     inline float aim_lines_length = 40.0f;
     inline float aim_lines_thickness = 1.5f;
     inline bool  view_hitbox_enabled = false;
+    inline float esp_render_distance = 0.0f;
+    inline bool  esp_text_outline = true;
+    inline bool  server_pos_enabled = false;
+    inline float server_pos_prediction_ms = 100.0f;
+    inline float server_pos_color[4] = { 1.0f, 0.55f, 0.15f, 1.0f };
     inline float view_hitbox_color[4] = { 1.0f, 0.0f, 0.0f, 1.0f };
     inline bool  walkspeed_enabled = false;
     inline float walkspeed_value = 16.0f;
@@ -218,10 +218,6 @@ namespace thenwefuckin::settings
     inline float world_fog_end = 500.0f;
     inline int   world_fog_key = 0;
     inline int   world_fog_key_mode = 2;
-    inline bool  world_skyshader_enabled = false;
-    inline int   world_skyshader_style = 0;
-    inline int   world_skyshader_key = 0;
-    inline int   world_skyshader_key_mode = 2;
     inline bool  world_exposure_enabled = false;
     inline float world_exposure_value = 0.0f;
     inline int   world_exposure_key = 0;
@@ -348,7 +344,6 @@ namespace thenwefuckin::settings
         flags_state = false;
         flags_health = false;
         tracer_enabled = false;
-        chams_enabled = false;
         oof_enabled = false;
         aim_enabled = false;
         silent_enabled = false;
@@ -386,8 +381,6 @@ namespace thenwefuckin::settings
         triggerbot_enabled = false;
         time_enabled = false;
         world_fog_enabled = false;
-        world_skyshader_enabled = false;
-        world_skyshader_style = 0;
         world_exposure_enabled = false;
         ambient_enabled = false;
         night_enabled = false;
@@ -452,7 +445,6 @@ namespace thenwefuckin::settings
         bool triggerbot = false;
         bool time = false;
         bool world_fog = false;
-        bool world_skyshader = false;
         bool world_exposure = false;
         bool ambient = false;
         bool night = false;
@@ -518,7 +510,6 @@ namespace thenwefuckin::settings
         saved.triggerbot = triggerbot_enabled;
         saved.time = time_enabled;
         saved.world_fog = world_fog_enabled;
-        saved.world_skyshader = world_skyshader_enabled;
         saved.world_exposure = world_exposure_enabled;
         saved.ambient = ambient_enabled;
         saved.night = night_enabled;
@@ -547,7 +538,7 @@ namespace thenwefuckin::settings
             || saved.walkspeed || saved.jumppower || saved.gravity || saved.fov || saved.zoom || saved.noclip
             || saved.fly || saved.freecam || saved.hipheight || saved.infjump || saved.hitsound
             || saved.triggerbot
-            || saved.time || saved.world_fog || saved.world_skyshader || saved.world_exposure
+            || saved.time || saved.world_fog || saved.world_exposure
             || saved.ambient || saved.night
             || saved.fullbright || saved.noshadow || saved.nograss
             || saved.antiafk || saved.nofall
@@ -598,7 +589,6 @@ namespace thenwefuckin::settings
         triggerbot_enabled = triggerbot_enabled || saved.triggerbot;
         time_enabled = time_enabled || saved.time;
         world_fog_enabled = world_fog_enabled || saved.world_fog;
-        world_skyshader_enabled = world_skyshader_enabled || saved.world_skyshader;
         world_exposure_enabled = world_exposure_enabled || saved.world_exposure;
         ambient_enabled = ambient_enabled || saved.ambient;
         night_enabled = night_enabled || saved.night;

@@ -1,6 +1,5 @@
 #include "hitsound.h"
-#include "../../aim/core/aim.h"
-#include "../../../utility/cache/cache.h"
+#include "../hitreg/hitreg.h"
 #include "../../../menu/overlay/settings.h"
 #include "../../../menu/core/gui/menu.h"
 #include <Windows.h>
@@ -8,14 +7,14 @@
 #include <filesystem>
 #include <fstream>
 #include <cmath>
-#include <unordered_map>
-#include <chrono>
 #include <algorithm>
 #pragma comment(lib, "winmm.lib")
+
 namespace thenwefuckin::misc::hitsound
 {
     static std::vector<std::string> g_sounds;
     static bool g_initialized = false;
+
     static void create_default_wav(const std::string& path, float freq)
     {
         uint32_t sampleRate = 44100;
@@ -53,6 +52,7 @@ namespace thenwefuckin::misc::hitsound
             f.write(reinterpret_cast<const char*>(&sample), 2);
         }
     }
+
     void refresh_sounds()
     {
         g_sounds.clear();
@@ -94,6 +94,7 @@ namespace thenwefuckin::misc::hitsound
         }
         std::sort(g_sounds.begin(), g_sounds.end());
     }
+
     std::vector<std::string> get_sound_list()
     {
         if (!g_initialized || g_sounds.empty())
@@ -103,6 +104,7 @@ namespace thenwefuckin::misc::hitsound
         }
         return g_sounds;
     }
+
     void play()
     {
         auto list = get_sound_list();
@@ -117,6 +119,7 @@ namespace thenwefuckin::misc::hitsound
         waveOutSetVolume(0, vol);
         PlaySoundA(fullPath.c_str(), NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
     }
+
     void open_folder()
     {
         std::error_code ec;
@@ -128,31 +131,7 @@ namespace thenwefuckin::misc::hitsound
         GetFullPathNameA("sounds", MAX_PATH, full, NULL);
         ShellExecuteA(NULL, "open", full, NULL, NULL, SW_SHOWNORMAL);
     }
-    static bool aimed_at(const node& character)
-    {
-        if (!character || !g_ctx.camera)
-            return false;
-        node head = character.find_child("Head");
-        if (!head)
-            return false;
-        uintptr_t prim = head.primitive();
-        if (!prim)
-            return false;
-        math::vec3 hp = g_proc->read<math::vec3>(prim + Offsets::Primitive::Position);
-        if (hp.x == 0.0f && hp.y == 0.0f && hp.z == 0.0f)
-            return false;
-        int sw = GetSystemMetrics(SM_CXSCREEN);
-        int sh = GetSystemMetrics(SM_CYSCREEN);
-        if (sw <= 0 || sh <= 0)
-            return false;
-        math::vec2 sp{};
-        if (!projection::to_screen(hp, g_ctx.view, (float)sw, (float)sh, sp))
-            return false;
-        float dx = sp.x - (float)sw * 0.5f;
-        float dy = sp.y - (float)sh * 0.5f;
-        float d = sqrtf(dx * dx + dy * dy);
-        return d <= settings::aim_fov + 50.0f;
-    }
+
     void run()
     {
         if (!settings::hitsound_enabled)
@@ -169,78 +148,7 @@ namespace thenwefuckin::misc::hitsound
                 play();
             return;
         }
-        if (!g_ctx.ready || !g_proc || !g_proc->connected())
-            return;
-        {
-            static auto lastScan = std::chrono::steady_clock::now() - std::chrono::seconds(1);
-            auto now0 = std::chrono::steady_clock::now();
-            if (std::chrono::duration_cast<std::chrono::milliseconds>(now0 - lastScan).count() < 10)
-                return;
-            lastScan = now0;
-        }
-        static std::unordered_map<uintptr_t, float> prevHp;
-        static auto lastShotTime = std::chrono::steady_clock::now();
-        if (shootDown)
-            lastShotTime = std::chrono::steady_clock::now();
-        auto now = std::chrono::steady_clock::now();
-        bool shootingRecently = std::chrono::duration_cast<std::chrono::milliseconds>(now - lastShotTime).count() < 350;
-        auto list = g_ctx.player_list();
-        bool damageDetected = false;
-        bool aimInUse = thenwefuckin::aim::debug_in_use();
-        for (auto& entry : list)
-        {
-            if (entry.addr == g_ctx.local_player.addr)
-            {
-                prevHp.erase(entry.addr);
-                continue;
-            }
-            node character{ g_proc->read<uintptr_t>(entry.addr + Offsets::Player::ModelInstance) };
-            if (!character)
-                continue;
-            float hp = 0.0f;
-            node humanoid = find_live_humanoid(character, &hp, nullptr);
-            if (!humanoid)
-                continue;
-            auto it = prevHp.find(entry.addr);
-            if (it != prevHp.end() && it->second > 0.1f && hp == 0.0f)
-            {
-                hp = g_proc->read<float>(humanoid.addr + Offsets::Humanoid::Health);
-            }
-            if (it != prevHp.end())
-            {
-                if (it->second > 0.1f && hp < it->second - 0.5f)
-                {
-                    if (shootingRecently)
-                    {
-                        bool mine = thenwefuckin::aim::debug_recent_player(entry.addr);
-                        if (!mine && !aimInUse)
-                            mine = aimed_at(character);
-                        if (mine)
-                            damageDetected = true;
-                    }
-                }
-            }
-            prevHp[entry.addr] = hp;
-        }
-        if (damageDetected)
-        {
+        if (!hitreg::events().empty())
             play();
-        }
-        for (auto it = prevHp.begin(); it != prevHp.end();)
-        {
-            bool found = false;
-            for (auto& p : list)
-            {
-                if (p.addr == it->first)
-                {
-                    found = true;
-                    break;
-                }
-            }
-            if (!found)
-                it = prevHp.erase(it);
-            else
-                ++it;
-        }
     }
 }

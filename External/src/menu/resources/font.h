@@ -10388,6 +10388,8 @@ static const unsigned char keepCalmFontData[] = {
     0xF8, 0x62, 0x00, 0x00
 };
 static const unsigned int keepCalmFontDataSize = sizeof(keepCalmFontData);
+#include "../../utility/global/globals.h"
+#include "minecraft_font.h"
 inline void LoadVisualFonts() {
     ImGuiIO& io = ImGui::GetIO();
     io.Fonts->Clear();
@@ -10430,6 +10432,31 @@ inline void LoadVisualFonts() {
         g_verdanaFont = io.Fonts->AddFontFromMemoryTTF((void*)VERDANA_TTF, (int)VERDANA_TTF_SIZE, 13.0f, &verdanaCfg);
     }
     g_tahomaFont = g_verdanaFont;
+    ImFontConfig espCfg;
+    espCfg.OversampleH = 1;
+    espCfg.OversampleV = 1;
+    espCfg.PixelSnapH = true;
+    g_espFonts[0] = io.Fonts->AddFontFromMemoryTTF((void*)kMinecraftTtf, (int)kMinecraftTtfSize, 16.0f, &espCfg);
+    {
+        const char* files[6] = {
+            "C:\\Windows\\Fonts\\segoeui.ttf",
+            "C:\\Windows\\Fonts\\seguisb.ttf",
+            "C:\\Windows\\Fonts\\impact.ttf",
+            "C:\\Windows\\Fonts\\bahnschrift.ttf",
+            "C:\\Windows\\Fonts\\consola.ttf",
+            "C:\\Windows\\Fonts\\trebuc.ttf"
+        };
+        for (int i = 0; i < 6; ++i) {
+            FILE* f = nullptr;
+            if (fopen_s(&f, files[i], "rb") == 0 && f) {
+                fclose(f);
+                g_espFonts[i + 1] = io.Fonts->AddFontFromFileTTF(files[i], 16.0f, &espCfg);
+            }
+        }
+    }
+    g_espFonts[7] = g_verdanaFont;
+    for (int i = 0; i < 8; ++i)
+        if (!g_espFonts[i]) g_espFonts[i] = g_espFonts[7];
     ImFontConfig iconCfg2;
     iconCfg2.MergeMode = true;
     iconCfg2.PixelSnapH = true;

@@ -8,7 +8,6 @@
 #include "../utility/struct/offsets.h"
 #include "../utility/global/globals.h"
 #include "../features/visual/core/visual.h"
-#include "../features/visual/chams/native/native_chams.h"
 #include "../features/visual/world/ore/ore.h"
 #include "../features/visual/world/plants/plants.h"
 #include "../features/visual/world/bots/bots.h"
@@ -73,13 +72,12 @@ static bool NeedsGameData()
          || settings::freecam_enabled
          || settings::hipheight_enabled
         || settings::infjump_enabled
-        || settings::hitsound_enabled
+                 || settings::hitsound_enabled
         || settings::triggerbot_enabled
           || settings::time_enabled
          || settings::night_enabled
          || settings::ambient_enabled
          || settings::world_fog_enabled
-         || settings::world_skyshader_enabled
          || settings::world_exposure_enabled
          || settings::fullbright_enabled
          || settings::noshadow_enabled
@@ -170,7 +168,6 @@ void thenwefuckin::frame::tick(ImDrawList* dl, int width, int height, float fps,
     }
     Menu::g_dbgMsPf = qema(Menu::g_dbgMsPf, qms(t0));
     if (thenwefuckin::g_proc && thenwefuckin::g_proc->connected())
-        thenwefuckin::visual::native_chams::Tick();
     {
         using namespace thenwefuckin;
         static double lastSessionCheck = -10.0;

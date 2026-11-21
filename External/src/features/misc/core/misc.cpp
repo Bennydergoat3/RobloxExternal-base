@@ -5,6 +5,7 @@
 #include "../antiafk/antiafk.h"
 #include "../nofall/nofall.h"
 #include "../hitsound/hitsound.h"
+#include "../hitreg/hitreg.h"
 #include "../triggerbot/triggerbot.h"
 #include "../noclip/noclip.h"
 #include "../fly/fly.h"
@@ -21,6 +22,7 @@ namespace thenwefuckin::misc
         gravity::run();
         antiafk::run();
         nofall::run();
+        hitreg::poll();
         hitsound::run();
         triggerbot::run();
         noclip::run();

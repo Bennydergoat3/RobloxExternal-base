@@ -29,26 +29,26 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
@@ -142,7 +142,6 @@
     <ClInclude Include="src\app\session.h" />
     <ClInclude Include="src\app\frame.h" />
     <ClInclude Include="src\menu\core\gui\menu.h" />
-    <ClInclude Include="src\menu\core\gui\mascot.h" />
     <ClInclude Include="src\features\system\notifications\notifications.h" />
     <ClInclude Include="src\features\system\performance\performance.h" />
     <ClInclude Include="src\menu\core\gui\resources\font.h" />
@@ -190,6 +189,7 @@
     <ClInclude Include="src\features\misc\hipheight\hipheight.h" />
     <ClInclude Include="src\features\misc\infjump\infjump.h" />
     <ClInclude Include="src\features\misc\hitsound\hitsound.h" />
+    <ClInclude Include="src\features\misc\hitreg\hitreg.h" />
     <ClInclude Include="src\features\misc\jumppower\jumppower.h" />
     <ClInclude Include="src\features\misc\walkspeed\walkspeed.h" />
     <ClInclude Include="src\features\visual\world\time\time.h" />
@@ -209,7 +209,6 @@
     <ClInclude Include="src\features\visual\name\name.h" />
     <ClInclude Include="src\features\visual\oof\oof.h" />
     <ClInclude Include="src\features\visual\skeleton\skeleton.h" />
-    <ClInclude Include="src\features\visual\world\skyshader\skyshader.h" />
     <ClInclude Include="src\features\visual\preview\player_preview.h" />
     <ClInclude Include="src\features\visual\tracer\tracer.h" />
     <ClInclude Include="src\features\visual\world\core\types.h" />
@@ -245,7 +244,6 @@
     <ClCompile Include="src\app\session.cpp" />
     <ClCompile Include="src\app\frame.cpp" />
     <ClCompile Include="src\menu\core\overlay\overlay.cpp" />
-    <ClCompile Include="src\menu\core\gui\mascot.cpp" />
     <ClCompile Include="src\features\system\notifications\notifications.cpp" />
     <ClCompile Include="src\features\system\performance\performance.cpp" />
     <ClCompile Include="src\menu\imgui\imgui.cpp" />
@@ -289,6 +287,7 @@
     <ClCompile Include="src\features\misc\hipheight\hipheight.cpp" />
     <ClCompile Include="src\features\misc\infjump\infjump.cpp" />
     <ClCompile Include="src\features\misc\hitsound\hitsound.cpp" />
+    <ClCompile Include="src\features\misc\hitreg\hitreg.cpp" />
     <ClCompile Include="src\features\misc\triggerbot\triggerbot.cpp" />
     <ClCompile Include="src\features\misc\jumppower\jumppower.cpp" />
     <ClCompile Include="src\features\misc\walkspeed\walkspeed.cpp" />
@@ -302,7 +301,6 @@
     <ClCompile Include="src\features\visual\world\fullbright\fullbright.cpp" />
     <ClCompile Include="src\features\visual\world\shadows\shadows.cpp" />
     <ClCompile Include="src\features\visual\world\grass\grass.cpp" />
-    <ClCompile Include="src\features\visual\world\skyshader\skyshader.cpp" />
     <ClCompile Include="src\features\visual\box\box.cpp" />
     <ClCompile Include="src\features\visual\core\visual.cpp" />
     <ClCompile Include="src\features\visual\preview\player_preview.cpp" />

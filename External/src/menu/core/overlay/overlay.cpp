@@ -751,13 +751,22 @@ void Overlay::SnapToWindow(const std::wstring& title)
     }
     m_targetHwnd = target;
     RECT r{};
-    if (!GetWindowRect(target, &r))
+    if (!GetClientRect(target, &r))
+    {
+        return;
+    }
+    POINT origin{ 0, 0 };
+    if (!ClientToScreen(target, &origin))
     {
         return;
     }
     int w = r.right - r.left;
     int h = r.bottom - r.top;
-    SetWindowPos(m_hwnd, HWND_TOPMOST, r.left, r.top, w, h, SWP_NOACTIVATE);
+    if (w <= 0 || h <= 0)
+    {
+        return;
+    }
+    SetWindowPos(m_hwnd, HWND_TOPMOST, origin.x, origin.y, w, h, SWP_NOACTIVATE);
     if (w != m_width || h != m_height)
     {
         ResizeBuffers(w, h);

@@ -50,10 +50,10 @@ namespace thenwefuckin::visual::skeleton
             float ul = up.length(); if(ul>0.01f) up = up * (1.0f/ul);
             math::vec3 neck = {p.torso.x + up.x*0.82f, p.torso.y + up.y*0.82f, p.torso.z + up.z*0.82f};
             math::vec3 hip = {p.torso.x - up.x*1.05f, p.torso.y - up.y*1.05f, p.torso.z - up.z*1.05f};
-            math::vec3 lShoulder = {neck.x + right.x*(-1.38f), neck.y + right.y*(-1.38f), neck.z + right.z*(-1.38f)};
-            math::vec3 rShoulder = {neck.x + right.x*(1.38f), neck.y + right.y*(1.38f), neck.z + right.z*(1.38f)};
-            math::vec3 lHip = {hip.x + right.x*(-0.60f), hip.y + right.y*(-0.60f), hip.z + right.z*(-0.60f)};
-            math::vec3 rHip = {hip.x + right.x*(0.60f), hip.y + right.y*(0.60f), hip.z + right.z*(0.60f)};
+            math::vec3 lShoulder = {neck.x + right.x*(-0.75f), neck.y + right.y*(-0.75f), neck.z + right.z*(-0.75f)};
+            math::vec3 rShoulder = {neck.x + right.x*(0.75f), neck.y + right.y*(0.75f), neck.z + right.z*(0.75f)};
+            math::vec3 lHip = {hip.x + right.x*(-0.50f), hip.y + right.y*(-0.50f), hip.z + right.z*(-0.50f)};
+            math::vec3 rHip = {hip.x + right.x*(0.50f), hip.y + right.y*(0.50f), hip.z + right.z*(0.50f)};
             math::vec3 armLExt = p.arm_l, armRExt = p.arm_r, legLExt = p.leg_l, legRExt = p.leg_r;
             if (p.has_arm_l) armLExt = {p.arm_l.x + up.x*(-0.55f), p.arm_l.y + up.y*(-0.55f), p.arm_l.z + up.z*(-0.55f)};
             if (p.has_arm_r) armRExt = {p.arm_r.x + up.x*(-0.55f), p.arm_r.y + up.y*(-0.55f), p.arm_r.z + up.z*(-0.55f)};
